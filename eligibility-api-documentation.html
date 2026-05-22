@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Eligibility API — Architecture & Design</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.6.1/mermaid.min.js"></script>
+<style>
+  :root {
+    --blue:   #1971c2;
+    --green:  #2f9e44;
+    --red:    #c92a2a;
+    --yellow: #e67700;
+    --bg:     #f8f9fa;
+    --card:   #ffffff;
+    --border: #dee2e6;
+    --text:   #212529;
+    --muted:  #6c757d;
+    --code-bg:#f1f3f5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+  /* ── Header ── */
+  header { background: linear-gradient(135deg, #1864ab 0%, #1971c2 60%, #1c7ed6 100%); color: #fff; padding: 3rem 2rem; }
+  header h1 { font-size: 2.4rem; font-weight: 700; letter-spacing: -0.5px; }
+  header p  { margin-top: .5rem; opacity: .85; font-size: 1.05rem; max-width: 640px; }
+  .badges   { margin-top: 1rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+  .badge    { padding: .25rem .75rem; border-radius: 20px; font-size: .8rem; font-weight: 600; }
+  .badge-blue   { background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+  .badge-green  { background: #2f9e44; color: #fff; }
+  .badge-yellow { background: #f59f00; color: #fff; }
+
+  /* ── Layout ── */
+  .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+  nav { background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 4px rgba(0,0,0,.06); }
+  nav ul { max-width: 1200px; margin: 0 auto; padding: .75rem 2rem; list-style: none; display: flex; gap: 1.5rem; flex-wrap: wrap; }
+  nav a  { text-decoration: none; color: var(--muted); font-size: .9rem; font-weight: 500; transition: color .2s; }
+  nav a:hover { color: var(--blue); }
+
+  /* ── Sections ── */
+  section { margin-bottom: 3rem; }
+  h2 { font-size: 1.7rem; font-weight: 700; color: var(--blue); margin-bottom: 1.2rem; padding-bottom: .4rem; border-bottom: 3px solid var(--blue); display: flex; align-items: center; gap: .5rem; }
+  h3 { font-size: 1.2rem; font-weight: 600; margin: 1.5rem 0 .75rem; color: #343a40; }
+  h4 { font-size: 1rem; font-weight: 600; margin: 1rem 0 .4rem; }
+  p  { margin-bottom: .8rem; }
+
+  /* ── Cards ── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; margin-bottom: 1.5rem; }
+  .card-icon { font-size: 1.8rem; margin-bottom: .5rem; }
+  .card h3   { margin: 0 0 .5rem; font-size: 1rem; }
+  .card p    { margin: 0; font-size: .9rem; color: var(--muted); }
+
+  /* ── Principle cards ── */
+  .principle { border-left: 4px solid var(--blue); padding-left: 1rem; }
+  .principle.green  { border-color: var(--green); }
+  .principle.yellow { border-color: var(--yellow); }
+  .principle.red    { border-color: var(--red); }
+
+  /* ── Diagrams ── */
+  .diagram-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin-bottom: 1.5rem; overflow-x: auto; }
+  .diagram-card h3 { margin-top: 0; }
+  .mermaid { display: flex; justify-content: center; }
+
+  /* ── Tables ── */
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; margin-bottom: 1rem; }
+  th { background: #e9ecef; text-align: left; padding: .6rem .9rem; font-weight: 600; border: 1px solid var(--border); }
+  td { padding: .55rem .9rem; border: 1px solid var(--border); vertical-align: top; }
+  tr:nth-child(even) td { background: #f8f9fa; }
+
+  /* ── Code ── */
+  pre  { background: #1e1e2e; color: #cdd6f4; padding: 1.25rem; border-radius: 8px; overflow-x: auto; font-size: .85rem; line-height: 1.6; margin-bottom: 1rem; }
+  code { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+  :not(pre) > code { background: var(--code-bg); padding: .15em .4em; border-radius: 4px; font-size: .88em; color: #c92a2a; }
+
+  /* ── Steps ── */
+  .steps { counter-reset: step; }
+  .step  { display: flex; gap: 1rem; margin-bottom: 1.2rem; align-items: flex-start; }
+  .step-num { background: var(--blue); color: #fff; border-radius: 50%; width: 2rem; height: 2rem; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .9rem; flex-shrink: 0; margin-top: .1rem; }
+  .step-body h4 { margin: 0 0 .3rem; }
+  .step-body p  { margin: 0; font-size: .9rem; color: var(--muted); }
+
+  /* ── Decision table ── */
+  .decision-yes { color: var(--green); font-weight: 600; }
+  .decision-no  { color: var(--red); font-weight: 600; }
+
+  /* ── Checklist ── */
+  .checklist { list-style: none; }
+  .checklist li { padding: .4rem 0; font-size: .95rem; display: flex; gap: .6rem; align-items: flex-start; }
+  .checklist li::before { content: '☐'; font-size: 1.1rem; color: var(--muted); flex-shrink: 0; }
+
+  /* ── Rule pills ── */
+  .rule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  .rule-pill { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: .6rem 1rem; font-size: .85rem; }
+  .rule-pill strong { display: block; font-family: monospace; color: var(--blue); margin-bottom: .2rem; }
+
+  /* ── Footer ── */
+  footer { background: #343a40; color: #adb5bd; text-align: center; padding: 1.5rem; font-size: .85rem; margin-top: 3rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚙️ Eligibility Pre-Checks API</h1>
+  <p>A journey-driven eligibility engine with configurable rule sets, built with Spring Boot 3 and JDK 21.</p>
+  <div class="badges">
+    <span class="badge badge-blue">Spring Boot 3.3</span>
+    <span class="badge badge-blue">JDK 21</span>
+    <span class="badge badge-blue">Gradle</span>
+    <span class="badge badge-green">Strategy Pattern Rules</span>
+    <span class="badge badge-yellow">YAML-driven Journeys</span>
+  </div>
+</header>
+
+<nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#sequence">Sequence Diagram</a></li>
+    <li><a href="#process">Process Flow</a></li>
+    <li><a href="#rules">Built-in Rules</a></li>
+    <li><a href="#howto-journey">Add Journey</a></li>
+    <li><a href="#howto-rule">Add Rule</a></li>
+    <li><a href="#drools">Drools Decision</a></li>
+    <li><a href="#production">Production</a></li>
+  </ul>
+</nav>
+
+<div class="container">
+
+<!-- ═══ OVERVIEW ═══════════════════════════════════════════════════════════════ -->
+<section id="overview">
+  <h2>📋 Overview</h2>
+
+  <div class="card-grid">
+    <div class="card principle">
+      <div class="card-icon">🎯</div>
+      <h3>Single Endpoint</h3>
+      <p>One GET endpoint parameterised by journey and customer ID handles all product types.</p>
+    </div>
+    <div class="card principle green">
+      <div class="card-icon">📄</div>
+      <h3>YAML-driven Journeys</h3>
+      <p>Add a new product journey by dropping a YAML file — zero Java code changes needed.</p>
+    </div>
+    <div class="card principle yellow">
+      <div class="card-icon">🔌</div>
+      <h3>Pluggable Rules</h3>
+      <p>Each rule is a Spring component. New rules = new class + reference in YAML.</p>
+    </div>
+    <div class="card principle red">
+      <div class="card-icon">🛡️</div>
+      <h3>Fail-Safe Design</h3>
+      <p>Circuit breakers, fallbacks, and SKIPPED rules ensure no hard crashes on partial data.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>API Endpoint</h3>
+    <pre><code>GET /v1/eligibility/{journeyName}/{customerId}
+
+# Examples
+GET /v1/eligibility/personal_loan/CUST-123456
+GET /v1/eligibility/CREDIT_CARD/CUST-789012
+GET /v1/eligibility/mortgage/CUST-NEW-001</code></pre>
+
+    <h3>Example Response</h3>
+    <pre><code>{
+  "journey": "PERSONAL_LOAN",
+  "customerId": "CUST-123456",
+  "status": "ELIGIBLE",
+  "summary": "Customer passed all eligibility checks",
+  "correlationId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+  "checkedAt": "2025-01-15T10:30:00Z",
+  "phases": [
+    {
+      "phase": "IDENTITY",
+      "status": "PASSED",
+      "rules": [
+        { "ruleId": "CUSTOMER_EXISTS", "ruleName": "Customer Existence Check",
+          "status": "PASSED", "reason": "Check passed", "critical": true }
+      ]
+    },
+    {
+      "phase": "FRAUD",
+      "status": "PASSED",
+      "rules": [
+        { "ruleId": "FRAUD_CHECK", "ruleName": "Fraud Marker Check",
+          "status": "PASSED", "reason": "Check passed", "critical": true }
+      ]
+    }
+  ]
+}</code></pre>
+  </div>
+</section>
+
+<!-- ═══ ARCHITECTURE ═══════════════════════════════════════════════════════════ -->
+<section id="architecture">
+  <h2>🏛️ Architecture</h2>
+
+  <div class="diagram-card">
+    <h3>Component Diagram</h3>
+    <div class="mermaid">
+graph TB
+    subgraph REST["REST Layer"]
+        EC["EligibilityController<br/>GET /v1/eligibility/{journey}/{id}"]
+    end
+    subgraph APP["Application Layer"]
+        ES["EligibilityService<br/>Orchestration"]
+        JCS["JourneyConfigService<br/>YAML → JourneyConfig"]
+        CDS["CustomerDataService<br/>Customer snapshot"]
+    end
+    subgraph DOMAIN["Domain Layer — Rule Engine"]
+        RE["EligibilityRuleEngine<br/>Phase + Rule orchestration"]
+        subgraph EVS["RuleEvaluator Registry"]
+            EV1["CUSTOMER_EXISTS"]
+            EV2["FRAUD_CHECK"]
+            EV3["CREDIT_SCORE_CHECK"]
+            EVN["... more rules"]
+        end
+    end
+    subgraph CONFIG["Journey Config Files"]
+        J1["personal-loan.yml"]
+        J2["credit-card.yml"]
+        JN["your-new-journey.yml"]
+    end
+    subgraph DS["Downstream Services"]
+        DS1["Customer Profile"]
+        DS2["Fraud Service"]
+        DS3["Credit Bureau"]
+    end
+    EC --> ES
+    ES --> JCS
+    ES --> CDS
+    ES --> RE
+    JCS --> J1
+    JCS --> J2
+    JCS --> JN
+    CDS --> DS1
+    CDS --> DS2
+    CDS --> DS3
+    RE --> EV1
+    RE --> EV2
+    RE --> EV3
+    RE --> EVN
+    style REST fill:#e3f2fd,stroke:#1971c2
+    style APP fill:#f3e5f5,stroke:#9c27b0
+    style DOMAIN fill:#e8f5e9,stroke:#2f9e44
+    style CONFIG fill:#fff8e1,stroke:#f59f00
+    style DS fill:#fce4ec,stroke:#e91e63
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Layer Responsibilities</h3>
+    <table>
+      <tr><th>Layer</th><th>Class(es)</th><th>Responsibility</th></tr>
+      <tr><td>REST</td><td><code>EligibilityController</code></td><td>HTTP, validation, MDC, Swagger docs</td></tr>
+      <tr><td>Application</td><td><code>EligibilityService</code></td><td>Orchestrates config load + data fetch + engine call</td></tr>
+      <tr><td>Config</td><td><code>JourneyConfigService</code></td><td>Scans and parses journey YAML files at startup</td></tr>
+      <tr><td>Data</td><td><code>CustomerDataService</code></td><td>Assembles customer snapshot from downstream services</td></tr>
+      <tr><td>Engine</td><td><code>EligibilityRuleEngine</code></td><td>Phase/rule orchestration, fail-fast logic</td></tr>
+      <tr><td>Rules</td><td><code>RuleEvaluators.*</code></td><td>Individual rule logic; one class per ruleId</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══ SEQUENCE DIAGRAM ══════════════════════════════════════════════════════ -->
+<section id="sequence">
+  <h2>🔁 Sequence Diagram</h2>
+  <div class="diagram-card">
+    <div class="mermaid">
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant EC as EligibilityController
+    participant ES as EligibilityService
+    participant JCS as JourneyConfigService
+    participant CDS as CustomerDataService
+    participant CB as CircuitBreaker
+    participant RE as RuleEngine
+    participant EV as RuleEvaluator
+
+    C->>EC: GET /v1/eligibility/{journey}/{customerId}
+    EC->>EC: Generate correlationId + set MDC
+    EC->>ES: checkEligibility(journey, customerId, correlationId)
+
+    ES->>JCS: getJourneyConfig(journey)
+    alt Journey not found
+        JCS-->>ES: JourneyNotFoundException
+        ES-->>EC: Exception
+        EC-->>C: 404 JOURNEY_NOT_FOUND
+    else Journey found
+        JCS-->>ES: JourneyConfig (phases, rules, settings)
+    end
+
+    ES->>CDS: fetchCustomerData(customerId, journey)
+    CDS->>CB: Call downstream services
+    alt Downstream available
+        CB-->>CDS: Profile + Fraud + Credit data
+        CDS-->>ES: Full CustomerData snapshot
+    else Circuit open / retries exhausted
+        CB-->>CDS: Fallback triggered
+        CDS-->>ES: Minimal CustomerData (exists=false)
+    end
+
+    ES->>RE: evaluate(journeyConfig, customerData, correlationId)
+
+    loop For each Phase
+        RE->>RE: Check abortRemaining flag
+        loop For each Rule in Phase
+            RE->>EV: evaluate(RuleContext)
+            Note over EV: Context has customer data<br/>+ rule parameters from YAML
+            EV-->>RE: RuleResult (PASSED/FAILED/SKIPPED/WARNING)
+            RE->>RE: Apply stop-on-failure logic
+        end
+    end
+
+    RE->>RE: Compute final EligibilityStatus
+    RE-->>ES: EligibilityResponse
+    ES-->>EC: EligibilityResponse
+    EC-->>C: 200 OK + JSON (ELIGIBLE or INELIGIBLE)
+    </div>
+  </div>
+</section>
+
+<!-- ═══ PROCESS FLOW ══════════════════════════════════════════════════════════ -->
+<section id="process">
+  <h2>🔀 Process Flow — Rule Engine</h2>
+  <div class="diagram-card">
+    <div class="mermaid">
+flowchart TD
+    A([API Request]) --> B[Load Journey Config]
+    B --> C{Journey found?}
+    C -- No --> D([404 Not Found])
+    C -- Yes --> E[Fetch Customer Data]
+    E --> F{Downstream OK?}
+    F -- No --> G[Fallback: exists=false]
+    F -- Yes --> H[Full CustomerData]
+    G --> I
+    H --> I
+
+    I([Phase Loop]) --> J{More phases?}
+    J -- No --> Z[Compute Final Status]
+    J -- Yes --> K{abortRemaining?}
+    K -- Yes --> J
+    K -- No --> L([Rule Loop])
+    L --> M{More rules?}
+    M -- No --> N[Phase Status = FAILED\nif any critical rule failed]
+    N --> O{Critical failure\nin phase?}
+    O -- Yes --> P{stopPhaseOnFailure\nor stopOnFirstFailure?}
+    P -- Yes --> Q[Set abortRemaining]
+    P -- No --> J
+    Q --> J
+    O -- No --> J
+    M -- Yes --> R{phaseStop\nTriggered?}
+    R -- Yes --> S[Mark SKIPPED] --> M
+    R -- No --> T[Lookup Evaluator]
+    T --> U{Found?}
+    U -- No --> V[SKIPPED] --> M
+    U -- Yes --> W[evaluator.evaluate]
+    W --> X{Result}
+    X -- PASSED --> Y1[Record PASSED] --> M
+    X -- WARNING --> Y2[Record WARNING] --> M
+    X -- SKIPPED --> Y3[Record SKIPPED] --> M
+    X -- FAILED --> Y4{critical?}
+    Y4 -- No --> Y5[Record WARNING] --> M
+    Y4 -- Yes --> Y6[Record FAILED]
+    Y6 --> Y7{stopOnFirst\nFailure?}
+    Y7 -- Yes --> Y8[Flag phaseStop] --> M
+    Y7 -- No --> M
+
+    Z --> ZA{Any critical\nFAILED?}
+    ZA -- Yes --> ZB([INELIGIBLE])
+    ZA -- No --> ZC([ELIGIBLE])
+
+    style D fill:#ff6b6b,color:#fff,stroke:#c92a2a
+    style ZB fill:#ff6b6b,color:#fff,stroke:#c92a2a
+    style ZC fill:#40c057,color:#fff,stroke:#2f9e44
+    </div>
+  </div>
+</section>
+
+<!-- ═══ RULES ═════════════════════════════════════════════════════════════════ -->
+<section id="rules">
+  <h2>📏 Built-in Rules</h2>
+  <div class="rule-grid">
+    <div class="rule-pill"><strong>CUSTOMER_EXISTS</strong>Customer record exists in core system</div>
+    <div class="rule-pill"><strong>CUSTOMER_ACTIVE</strong>Account status is in allowed set</div>
+    <div class="rule-pill"><strong>FRAUD_CHECK</strong>No active fraud markers</div>
+    <div class="rule-pill"><strong>SANCTIONS_CHECK</strong>Not on sanctions list</div>
+    <div class="rule-pill"><strong>RESIDENCY_CHECK</strong>Country in allowed list</div>
+    <div class="rule-pill"><strong>ADDRESS_VERIFIED</strong>Address formally verified</div>
+    <div class="rule-pill"><strong>CREDIT_SCORE_CHECK</strong>Score ≥ minimum threshold</div>
+    <div class="rule-pill"><strong>EXISTING_DEBT_CHECK</strong>DTI ratio within limits</div>
+    <div class="rule-pill"><strong>BANKRUPTCY_CHECK</strong>No recent bankruptcy</div>
+    <div class="rule-pill"><strong>AGE_CHECK</strong>Within min/max age bounds</div>
+    <div class="rule-pill"><strong>EXISTING_PRODUCT_CHECK</strong>Below max product holdings</div>
+  </div>
+
+  <div class="card">
+    <h3>Rule Result Types</h3>
+    <table>
+      <tr><th>Status</th><th>Meaning</th><th>Affects Eligibility?</th></tr>
+      <tr><td><code>PASSED</code></td><td>Customer satisfies this criterion</td><td class="decision-no">No (positive)</td></tr>
+      <tr><td><code>WARNING</code></td><td>Non-critical advisory; rule passed with a note</td><td class="decision-no">No (advisory)</td></tr>
+      <tr><td><code>FAILED</code></td><td>Criterion not met</td><td class="decision-yes">Yes, if critical=true</td></tr>
+      <tr><td><code>SKIPPED</code></td><td>Data unavailable or no evaluator registered</td><td class="decision-yes">Yes, if critical=true</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══ HOW TO: JOURNEY ════════════════════════════════════════════════════════ -->
+<section id="howto-journey">
+  <h2>🗺️ How to Add a New Journey</h2>
+  <p>No Java code required. Estimated time: <strong>15 minutes</strong>.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>Create a YAML file</h4>
+        <p>Under <code>src/main/resources/journeys/</code> — e.g. <code>mortgage.yml</code></p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>Define the journey</h4>
+        <p>Set <code>journey.name</code> to a unique upper-snake-case identifier. Configure phases and rules with appropriate parameters.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>Restart the application</h4>
+        <p><code>JourneyConfigService</code> scans all <code>*.yml</code> files at startup and registers the new journey automatically.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>Test</h4>
+        <p><code>curl "http://localhost:8080/v1/eligibility/mortgage/CUST-123456"</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Example: mortgage.yml</h3>
+    <pre><code>journey:
+  name: MORTGAGE
+  displayName: "Mortgage Application"
+  version: "1.0.0"
+
+  settings:
+    stopOnFirstFailure: false
+    allowPartialSuccess: false
+    responseIncludeRuleDetails: true
+
+  phases:
+    - phase: IDENTITY
+      stopPhaseOnFailure: true
+      rules:
+        - ruleId: CUSTOMER_EXISTS
+          name: "Customer Existence Check"
+          critical: true
+          parameters: {}
+
+    - phase: FINANCIAL
+      rules:
+        - ruleId: CREDIT_SCORE_CHECK
+          name: "Mortgage Credit Score"
+          critical: true
+          parameters:
+            minimumScore: 700       # stricter for mortgage
+
+        - ruleId: BANKRUPTCY_CHECK
+          critical: true
+          parameters:
+            lookbackMonths: 84      # 7 years</code></pre>
+  </div>
+</section>
+
+<!-- ═══ HOW TO: RULE ══════════════════════════════════════════════════════════ -->
+<section id="howto-rule">
+  <h2>🔧 How to Add a New Rule</h2>
+  <p>Estimated time: <strong>30 minutes</strong> including tests.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>Implement <code>RuleEvaluator</code></h4>
+        <p>Create a <code>@Component</code> class, return a unique <code>ruleId</code> string, implement <code>evaluate(RuleContext)</code>.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>Add customer data fields if needed</h4>
+        <p>Add the field to <code>CustomerData</code>, populate it in <code>CustomerDataService</code>, expose it in <code>RuleContext</code>, and map it in <code>EligibilityRuleEngine</code>.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>Reference in journey YAML</h4>
+        <p>Add a rule entry with the new <code>ruleId</code> under the appropriate phase in any journey that needs it.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>Write unit tests</h4>
+        <p>Add test cases to <code>EligibilityRuleEngineTest</code> covering pass, fail, skip, and edge cases.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Example: PEP Check rule</h3>
+    <pre><code>@Component
+public static class PepCheckEvaluator implements RuleEvaluator {
+
+    @Override
+    public String getRuleId() { return "PEP_CHECK"; }
+
+    @Override
+    public RuleResult evaluate(RuleContext ctx) {
+        // Read parameters from journey YAML
+        boolean strictMode = Boolean.parseBoolean(
+            ctx.getStringParam("strictMode", "true"));
+
+        // Use customer data from ctx
+        if (ctx.isPoliticallyExposedPerson()) {
+            return RuleResult.failed(getRuleId(), "PEP Check",
+                "Customer is a Politically Exposed Person");
+        }
+        return RuleResult.passed(getRuleId(), "PEP Check");
+    }
+}</code></pre>
+  </div>
+</section>
+
+<!-- ═══ DROOLS DECISION ════════════════════════════════════════════════════════ -->
+<section id="drools">
+  <h2>🤔 Design Decision: Why Not Drools?</h2>
+
+  <div class="card-grid">
+    <div class="card">
+      <h3>✅ Current approach (Strategy + YAML)</h3>
+      <table>
+        <tr><th>Pros</th></tr>
+        <tr><td>Zero framework overhead</td></tr>
+        <tr><td>Rules are Spring beans — full DI and testing</td></tr>
+        <tr><td>YAML config decouples <em>which</em> rules run from <em>how</em> they evaluate</td></tr>
+        <tr><td>No new DSL to learn</td></tr>
+        <tr><td>Easy to unit test each rule in isolation</td></tr>
+        <tr><th>Cons</th></tr>
+        <tr><td>Business analysts can't self-serve rule changes</td></tr>
+        <tr><td>No built-in forward/backward chaining</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>⚠️ Drools (KIE / Drools 9)</h3>
+      <table>
+        <tr><th>Pros</th></tr>
+        <tr><td>DRL lets non-developers author rules</td></tr>
+        <tr><td>Rich tooling (Business Central, decision tables)</td></tr>
+        <tr><td>Built-in conflict resolution + salience</td></tr>
+        <tr><th>Cons</th></tr>
+        <tr><td>Significant runtime overhead</td></tr>
+        <tr><td>Steep learning curve for DRL + KIE lifecycle</td></tr>
+        <tr><td>Breaking API changes between major versions</td></tr>
+        <tr><td>Over-engineering for this rule set size</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="border-left: 4px solid #f59f00;">
+    <h3>⚡ When to consider migrating to Drools</h3>
+    <p>Revisit Drools when <strong>all</strong> of these become true:</p>
+    <ul style="padding-left: 1.5rem; margin-top: .5rem;">
+      <li>Business analysts need self-service rule changes without deployment</li>
+      <li>You need complex inter-rule reasoning (forward chaining, inference)</li>
+      <li>You have 100+ rules with complex conflict resolution requirements</li>
+    </ul>
+    <p style="margin-top: .75rem;">The <code>RuleEvaluator</code> interface is the migration seam — a <code>DroolsRuleEvaluator</code> bridge can be added without touching any other layer.</p>
+  </div>
+</section>
+
+<!-- ═══ PRODUCTION ════════════════════════════════════════════════════════════ -->
+<section id="production">
+  <h2>🚀 Production Readiness Checklist</h2>
+  <div class="card">
+    <ul class="checklist">
+      <li>Replace <code>CustomerDataService</code> stub with real HTTP clients (WebClient / RestClient)</li>
+      <li>Add authentication (OAuth2 / mTLS) to the API endpoint</li>
+      <li>Configure production <code>application-prod.yml</code> with real circuit-breaker thresholds</li>
+      <li>Set up Prometheus + Grafana dashboards for latency and eligibility outcomes</li>
+      <li>Implement structured JSON logging (logstash-logback-encoder)</li>
+      <li>Add distributed tracing (OpenTelemetry / Zipkin) — correlationId is already propagated</li>
+      <li>Review and harden journey YAML files for each product with Compliance team</li>
+      <li>Add rate limiting (Spring Cloud Gateway or Bucket4j)</li>
+      <li>Add audit logging of eligibility decisions to a durable store</li>
+      <li>Set up automated regression tests for each journey YAML</li>
+    </ul>
+  </div>
+</section>
+
+</div><!-- /container -->
+
+<footer>
+  Eligibility Pre-Checks API — Internal Documentation &nbsp;|&nbsp;
+  <a href="/swagger-ui.html" style="color:#74c0fc">Swagger UI</a> &nbsp;|&nbsp;
+  <a href="/actuator/health" style="color:#74c0fc">Health Check</a>
+</footer>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'default',
+    flowchart: { curve: 'basis', padding: 20 },
+    sequence:   { actorMargin: 60, messageMargin: 40 },
+    fontSize: 14
+  });
+</script>
+</body>
+</html>
