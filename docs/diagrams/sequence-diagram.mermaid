@@ -1,0 +1,48 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant EC as EligibilityController
+    participant ES as EligibilityService
+    participant JCS as JourneyConfigService
+    participant CDS as CustomerDataService
+    participant RE as EligibilityRuleEngine
+    participant EV as RuleEvaluator(s)
+
+    C->>EC: GET /v1/eligibility/{journey}/{customerId}
+    EC->>EC: Generate correlationId, set MDC
+    EC->>ES: checkEligibility(journeyName, customerId, correlationId)
+
+    ES->>JCS: getJourneyConfig(journeyName)
+    alt Journey not found
+        JCS-->>ES: throw JourneyNotFoundException
+        ES-->>EC: Exception propagates
+        EC-->>C: 404 JOURNEY_NOT_FOUND
+    else Journey found
+        JCS-->>ES: JourneyConfig (phases + rules + settings)
+    end
+
+    ES->>CDS: fetchCustomerData(customerId, journeyName)
+    Note over CDS: Calls profile, fraud, credit services
+    alt Downstream available
+        CDS-->>ES: CustomerData snapshot
+    else Circuit open / retry exhausted
+        CDS-->>ES: CustomerData (fallback — exists=false)
+    end
+
+    ES->>RE: evaluate(journeyConfig, customerData, correlationId)
+
+    loop For each Phase (in order)
+        RE->>RE: Check stopPhaseOnFailure / abortRemaining
+        loop For each Rule in Phase
+            RE->>EV: evaluate(RuleContext)
+            Note over EV: RuleContext contains<br/>customer data + rule parameters
+            EV-->>RE: RuleResult (PASSED/FAILED/SKIPPED/WARNING)
+            RE->>RE: Apply stop-on-failure logic
+        end
+        RE->>RE: Compute phase status
+    end
+
+    RE->>RE: Compute final EligibilityStatus
+    RE-->>ES: EligibilityResponse
+    ES-->>EC: EligibilityResponse
+    EC-->>C: 200 OK + EligibilityResponse JSON

@@ -1,0 +1,63 @@
+flowchart TD
+    A([API Request\nGET /v1/eligibility/journey/customerId]) --> B[Generate correlationId\nSet MDC context]
+    B --> C[Load Journey Config\nfrom YAML registry]
+    C --> D{Journey\nfound?}
+    D -- No --> E([404 JOURNEY_NOT_FOUND])
+    D -- Yes --> F[Fetch Customer Data\nprofile + fraud + credit]
+    F --> G{Downstream\navailable?}
+    G -- No --> H[Fallback CustomerData\nexists=false]
+    G -- Yes --> I[Full CustomerData snapshot]
+    H --> J
+    I --> J
+
+    J([Start Phase Loop]) --> K{More\nphases?}
+    K -- No --> X[Compute Final Status]
+    K -- Yes --> L[Next Phase]
+    L --> M{abortRemaining\nflagged?}
+    M -- Yes --> K
+    M -- No --> N([Start Rule Loop])
+    N --> O{More rules\nin phase?}
+    O -- No --> P[Compute Phase Status\nFAILED if any critical rule failed]
+    P --> Q{Phase had\ncritical failure?}
+    Q -- Yes --> R{stopPhaseOnFailure\nor stopOnFirstFailure?}
+    R -- Yes --> S[Flag abortRemaining = true]
+    R -- No --> K
+    S --> K
+    Q -- No --> K
+    O -- Yes --> T[Next Rule]
+    T --> U{phaseStop\nTriggered?}
+    U -- Yes --> V[Mark rule SKIPPED]
+    V --> O
+    U -- No --> W[Lookup RuleEvaluator\nby ruleId]
+    W --> AA{Evaluator\nregistered?}
+    AA -- No --> AB[RuleResult: SKIPPED\nno evaluator found]
+    AB --> AC
+    AA -- Yes --> AD[evaluator.evaluate\nRuleContext]
+    AD --> AE{Result}
+    AE -- PASSED --> AF[Record PASSED]
+    AE -- WARNING --> AG[Record WARNING]
+    AE -- FAILED --> AH{rule.critical?}
+    AE -- SKIPPED --> AI[Record SKIPPED]
+    AH -- No --> AJ[Record WARNING\nnon-blocking]
+    AH -- Yes --> AK[Record FAILED\ncritical]
+    AF --> AC
+    AG --> AC
+    AI --> AC
+    AJ --> AC
+    AK --> AL{stopOnFirstFailure?}
+    AL -- Yes --> AM[Flag phaseStopTriggered]
+    AL -- No --> AC
+    AM --> AC
+    AC([Rule recorded]) --> O
+
+    X --> XA{Any critical\nFAILED rules?}
+    XA -- Yes --> XB[status = INELIGIBLE]
+    XA -- No --> XC[status = ELIGIBLE]
+    XB --> Y[Build EligibilityResponse\nwith phase breakdown]
+    XC --> Y
+    Y --> Z([200 OK Response\nELIGIBLE or INELIGIBLE])
+
+    style E fill:#ff6b6b,color:#fff
+    style Z fill:#51cf66,color:#fff
+    style XB fill:#ff6b6b,color:#fff
+    style XC fill:#51cf66,color:#fff

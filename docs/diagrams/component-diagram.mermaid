@@ -1,0 +1,83 @@
+graph TB
+    subgraph REST["REST Layer"]
+        EC[EligibilityController\nGET /v1/eligibility/journey/customerId]
+    end
+
+    subgraph APP["Application Layer"]
+        ES[EligibilityService\nOrchestrates the check]
+        JCS[JourneyConfigService\nYAML → JourneyConfig]
+        CDS[CustomerDataService\nAssembles customer snapshot]
+    end
+
+    subgraph DOMAIN["Domain Layer — Rule Engine"]
+        RE[EligibilityRuleEngine\nPhase + Rule orchestration]
+        subgraph EVALUATORS["RuleEvaluator Registry"]
+            EV1[CUSTOMER_EXISTS]
+            EV2[CUSTOMER_ACTIVE]
+            EV3[FRAUD_CHECK]
+            EV4[SANCTIONS_CHECK]
+            EV5[RESIDENCY_CHECK]
+            EV6[CREDIT_SCORE_CHECK]
+            EV7[AGE_CHECK]
+            EV8[BANKRUPTCY_CHECK]
+            EV9[EXISTING_PRODUCT_CHECK]
+            EVN[... your new rules]
+        end
+    end
+
+    subgraph CONFIG["Configuration"]
+        J1[personal-loan.yml]
+        J2[credit-card.yml]
+        JN[your-new-journey.yml]
+    end
+
+    subgraph DOWNSTREAM["Downstream Services stub in dev"]
+        DS1[Customer Profile Service]
+        DS2[Fraud & Compliance Service]
+        DS3[Credit Bureau Gateway]
+        DS4[Product Holdings Service]
+    end
+
+    subgraph INFRA["Infrastructure"]
+        CB[Circuit Breaker\nResilience4j]
+        CACHE[Journey Config Cache\nCaffeine]
+        ACT[Actuator / Prometheus\nMetrics + Health]
+        OA[OpenAPI / Swagger UI]
+    end
+
+    EC --> ES
+    ES --> JCS
+    ES --> CDS
+    ES --> RE
+
+    JCS --> CACHE
+    JCS --> J1
+    JCS --> J2
+    JCS --> JN
+
+    CDS --> CB
+    CB --> DS1
+    CB --> DS2
+    CB --> DS3
+    CB --> DS4
+
+    RE --> EV1
+    RE --> EV2
+    RE --> EV3
+    RE --> EV4
+    RE --> EV5
+    RE --> EV6
+    RE --> EV7
+    RE --> EV8
+    RE --> EV9
+    RE --> EVN
+
+    EC --> ACT
+    EC --> OA
+
+    style REST fill:#e3f2fd
+    style APP fill:#f3e5f5
+    style DOMAIN fill:#e8f5e9
+    style CONFIG fill:#fff8e1
+    style DOWNSTREAM fill:#fce4ec
+    style INFRA fill:#f5f5f5

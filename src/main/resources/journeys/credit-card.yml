@@ -1,0 +1,99 @@
+# ============================================================
+# Journey Configuration: Credit Card
+# ============================================================
+journey:
+  name: CREDIT_CARD
+  displayName: "Credit Card Application"
+  version: "1.0.0"
+  description: "Eligibility checks for credit card product applications"
+
+  settings:
+    stopOnFirstFailure: false
+    allowPartialSuccess: false
+    responseIncludeRuleDetails: true
+
+  phases:
+
+    - phase: IDENTITY
+      description: "Customer identity validation"
+      stopPhaseOnFailure: true
+      rules:
+        - ruleId: CUSTOMER_EXISTS
+          name: "Customer Existence Check"
+          description: "Verify the customer exists in the system"
+          critical: true
+          parameters: {}
+
+        - ruleId: CUSTOMER_ACTIVE
+          name: "Customer Active Status"
+          description: "Customer account must be in ACTIVE state"
+          critical: true
+          parameters:
+            allowedStatuses: [ "ACTIVE" ]
+
+    - phase: FRAUD
+      description: "Fraud and risk screening"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: FRAUD_CHECK
+          name: "Fraud Marker Check"
+          description: "Customer must not have an active fraud marker"
+          critical: true
+          parameters:
+            markerTypes: [ "FRAUD", "SUSPECTED_FRAUD", "CARD_FRAUD" ]
+
+        - ruleId: SANCTIONS_CHECK
+          name: "Sanctions Screening"
+          description: "Customer must not appear on sanctions lists"
+          critical: true
+          parameters: {}
+
+    - phase: RESIDENCY
+      description: "Residency check"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: RESIDENCY_CHECK
+          name: "UK Residency Check"
+          description: "Customer must be a UK resident"
+          critical: true
+          parameters:
+            allowedCountries: [ "GB" ]
+
+    - phase: FINANCIAL
+      description: "Financial checks"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: CREDIT_SCORE_CHECK
+          name: "Minimum Credit Score"
+          description: "Customer credit score must meet the minimum threshold"
+          critical: true
+          parameters:
+            minimumScore: 650
+            scoreType: "INTERNAL"
+
+        - ruleId: BANKRUPTCY_CHECK
+          name: "Bankruptcy History Check"
+          description: "Customer must not have a recent bankruptcy"
+          critical: true
+          parameters:
+            lookbackMonths: 84
+
+    - phase: PRODUCT_ELIGIBILITY
+      description: "Product-specific eligibility"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: AGE_CHECK
+          name: "Minimum Age Check"
+          description: "Customer must be at least 18 years old"
+          critical: true
+          parameters:
+            minimumAge: 18
+            maximumAge: 79
+
+        - ruleId: EXISTING_PRODUCT_CHECK
+          name: "Existing Card Check"
+          description: "Customer must not already hold the maximum number of cards"
+          critical: true
+          parameters:
+            productType: "CREDIT_CARD"
+            maxAllowed: 3

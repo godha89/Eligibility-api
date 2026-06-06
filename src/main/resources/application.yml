@@ -1,0 +1,77 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: eligibility-api
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+# API Info
+info:
+  app:
+    name: Eligibility Pre-Checks API
+    version: '@project.version@'
+    description: Journey-based eligibility engine with rule-driven checks
+
+# OpenAPI / Swagger
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    display-request-duration: true
+
+# Eligibility Engine Configuration
+eligibility:
+  journeys:
+    config-path: classpath:journeys/
+  rules:
+    drools-path: classpath:rules/
+  cache:
+    journey-config-ttl-minutes: 60
+    kie-session-pool-size: 10
+
+# Resilience4j
+resilience4j:
+  circuitbreaker:
+    instances:
+      customerService:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        waitDurationInOpenState: 5s
+        failureRateThreshold: 50
+  retry:
+    instances:
+      customerService:
+        maxAttempts: 3
+        waitDuration: 500ms
+
+logging:
+  level:
+    com.api.eligibility: DEBUG
+    org.drools: WARN
+    org.kie: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"

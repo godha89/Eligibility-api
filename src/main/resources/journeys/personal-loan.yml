@@ -1,0 +1,123 @@
+# ============================================================
+# Journey Configuration: Personal Loan
+# ============================================================
+# This file defines the eligibility rules to be executed for
+# the PERSONAL_LOAN journey. Rules are evaluated in the order
+# defined under each phase. Add, remove or reorder rules here
+# without touching any Java code.
+#
+# Schema reference: docs/guides/JOURNEY_CONFIG_SCHEMA.md
+# ============================================================
+
+journey:
+  name: PERSONAL_LOAN
+  displayName: "Personal Loan Application"
+  version: "1.2.0"
+  description: "Eligibility checks for personal loan product applications"
+
+  # Global settings for this journey
+  settings:
+    stopOnFirstFailure: false          # true = fail-fast; false = collect all failures
+    allowPartialSuccess: false         # true = ELIGIBLE even if some non-critical rules fail
+    responseIncludeRuleDetails: true   # include per-rule outcomes in the API response
+
+  # Rules are grouped into phases. Phases execute sequentially.
+  # Rules within a phase execute in the listed order.
+  phases:
+
+    - phase: IDENTITY
+      description: "Validate customer identity and existence"
+      stopPhaseOnFailure: true         # stop this phase (and all subsequent) if a rule fails
+      rules:
+        - ruleId: CUSTOMER_EXISTS
+          name: "Customer Existence Check"
+          description: "Verify the customer exists in the system"
+          critical: true
+          parameters: {}
+
+        - ruleId: CUSTOMER_ACTIVE
+          name: "Customer Active Status"
+          description: "Customer account must be in ACTIVE state"
+          critical: true
+          parameters:
+            allowedStatuses: [ "ACTIVE" ]
+
+    - phase: FRAUD
+      description: "Fraud and risk screening"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: FRAUD_CHECK
+          name: "Fraud Marker Check"
+          description: "Customer must not have an active fraud marker"
+          critical: true
+          parameters:
+            markerTypes: [ "FRAUD", "SUSPECTED_FRAUD" ]
+
+        - ruleId: SANCTIONS_CHECK
+          name: "Sanctions Screening"
+          description: "Customer must not appear on sanctions lists"
+          critical: true
+          parameters: {}
+
+    - phase: RESIDENCY
+      description: "Residency and address verification"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: RESIDENCY_CHECK
+          name: "UK Residency Check"
+          description: "Customer must be a UK resident"
+          critical: true
+          parameters:
+            allowedCountries: [ "GB" ]
+
+        - ruleId: ADDRESS_VERIFIED
+          name: "Address Verification"
+          description: "Customer must have a verified address on file"
+          critical: false           # non-critical: failure adds a WARNING, not a hard FAIL
+          parameters: {}
+
+    - phase: FINANCIAL
+      description: "Financial standing and credit checks"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: CREDIT_SCORE_CHECK
+          name: "Minimum Credit Score"
+          description: "Customer credit score must meet the minimum threshold"
+          critical: true
+          parameters:
+            minimumScore: 600
+            scoreType: "INTERNAL"
+
+        - ruleId: EXISTING_DEBT_CHECK
+          name: "Existing Debt Ratio"
+          description: "Customer debt-to-income ratio must be within acceptable limits"
+          critical: false
+          parameters:
+            maxDebtToIncomeRatio: 0.45
+
+        - ruleId: BANKRUPTCY_CHECK
+          name: "Bankruptcy History Check"
+          description: "Customer must not have a recent bankruptcy"
+          critical: true
+          parameters:
+            lookbackMonths: 72
+
+    - phase: PRODUCT_ELIGIBILITY
+      description: "Product-specific eligibility criteria"
+      stopPhaseOnFailure: false
+      rules:
+        - ruleId: AGE_CHECK
+          name: "Minimum Age Check"
+          description: "Customer must be at least 18 years old"
+          critical: true
+          parameters:
+            minimumAge: 18
+            maximumAge: 75
+
+        - ruleId: EXISTING_PRODUCT_CHECK
+          name: "Existing Product Check"
+          description: "Customer must not already hold this product type"
+          critical: false
+          parameters:
+            productType: "PERSONAL_LOAN"
+            maxAllowed: 2
